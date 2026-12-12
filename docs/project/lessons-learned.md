@@ -1,6 +1,6 @@
 # Lessons Learned
 
-What this build taught us, so the next ServiceNow / Fluent app is faster and better. The reusable rules are compiled into the checklist [new-app-build-standards.md](new-app-build-standards.md). Each entry is **what happened → what to do next time**. Newest additions go at the end of each section; the [build log](build-log.md) has the full history.
+What this build taught us, so the next ServiceNow / Fluent app is faster and better. The reusable rules are compiled into the checklist [new-app-build-standards.md](../new-app-build-standards.md). Each entry is **what happened → what to do next time**. Newest additions go at the end of each section; the [build log](build-log.md) has the full history.
 
 ---
 
@@ -64,6 +64,7 @@ These came up repeatedly as feedback. Build them in from the start.
 | P-09 | Some platform APIs check the *original* calling scope, even through another scope's public wrapper (`Unsupported caller scope`). The Access Analyzer's evaluation is one. | Look for how the platform's own UI calls it (often a UX data broker) and call that from the browser with the user's session, so the platform's own ACL still decides. |
 | P-10 | ServiceNow has 12 record operations, not 4, and "no rule" behaves differently per operation (query_match and report_on allow; list_edit, add_to_list, save_as_template and personalize_choices block). | Confirm platform behaviour with a live evaluation, not documentation summaries. |
 | P-11 | Most security attributes are compound role checks (`Role=<sys_id>^ORRole=…`) with an empty template script. | Resolve them from the subject's roles; keep anything scripted or non-role as Conditional. |
+| P-12 | UI pages load Prototype.js, and `Array.from` there ignores the map function for non-iterables: `Array.from({ length: 2 }, fn)` returns `[null, null]`. Offline tests pass; the page silently does nothing. | Don't use `Array.from` with a map function on array-likes in client code; use a plain loop. |
 
 ## 4. AI assistant and providers
 
@@ -74,6 +75,7 @@ These came up repeatedly as feedback. Build them in from the start.
 | A-03 | The assistant must never see more than the user. | All tools run with the user's permissions (`GlideRecordSecure`); hide ACL names/roles from users who can't read ACLs ("strict" detail). |
 | A-05 | User and AI text was concatenated into encoded queries (`^` adds conditions). | Sanitize every free-text value before it goes into an encoded query (`queryText()`), especially for unsecured lookups and AI-tool input; prefer `addQuery(field, op, value)`. |
 | A-04 | Anthropic defaults. | `claude-opus-5-5`, effort medium, prompt caching, refusal fallback; keep the model admin-configurable. |
+| A-06 | A multi-table design question (2 PPM tables × CRUD + fields + roles) hit the 6-step cap twice and returned only a canned failure; the retry started from scratch because history kept answers only. | Budget an agent loop by tool calls **and** wall-clock time; let the model batch independent lookups; when the budget runs out, make one last no-tools call so it answers with what it has and states what it couldn't verify; store a bounded summary of tool results with each answer so follow-ups and retries reuse them. |
 
 ## 5. Publishing, install and supply chain
 
